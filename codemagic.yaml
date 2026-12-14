@@ -1,0 +1,35 @@
+workflows:
+  ios-unsigned:
+    name: iOS device build (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 24
+      xcode: latest
+      cocoapods: default
+      vars:
+        VITE_BASE44_APP_ID: 6a6b748d5031dd3cdd003811
+        VITE_BASE44_APP_BASE_URL: https://live-voice-forger-real-time-voice-changer.base44.app
+        VITE_BASE44_SERVER_URL: https://base44.app
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build web app
+        script: npm run build
+      - name: Create iOS project
+        script: |
+          npx cap add ios
+          node scripts/prepare-native.mjs
+          npx cap sync ios
+      - name: Archive without signing
+        script: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO archive
+      - name: Package archive and IPA
+        script: |
+          ditto -c -k --keepParent build/App.xcarchive Live-Voice-Forger-xcarchive.zip
+          mkdir -p build/ipa/Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app build/ipa/Payload/
+          cd build/ipa && zip -qry ../../Live-Voice-Forger-unsigned.ipa Payload
+    artifacts:
+      - Live-Voice-Forger-unsigned.ipa
+      - Live-Voice-Forger-xcarchive.zip
